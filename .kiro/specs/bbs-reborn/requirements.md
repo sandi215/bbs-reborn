@@ -21,7 +21,8 @@
 
 ## 3. On-device moderator agents
 - R3.1 SYSOP-9000 screens every new post with documented heuristics (spam
-  links, caps flood, repeated characters, profanity list, duplicate text).
+  links, caps flood, repeated characters, repeated words, profanity list,
+  duplicate text, overlong posts, empty posts).
   Flagged posts are HELD, not deleted, with a visible reason and a public
   moderation log entry. The author can edit and resubmit.
 - R3.2 ARCHIVIST summarises any thread (extractive, sentence scoring) and
