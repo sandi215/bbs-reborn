@@ -9,12 +9,13 @@
 
 export const PROFANITY = ['spammy', 'freemoney', 'clickhere', 'viagra', 'casino-royale'];
 
-const URL_RE = /https?:\/\/[^\s]+|www\.[^\s]+/gi;
-
 export function checkPost(body, author, existingPosts) {
   const reasons = [];
   if (!body || !body.trim()) return ['empty-post'];
   const text = body.trim();
+  // Declared inside the function: a module-level /g regex is stateful
+  // (lastIndex) and can miscount across calls.
+  const URL_RE = /https?:\/\/[^\s]+|www\.[^\s]+/gi;
 
   const urls = text.match(URL_RE) || [];
   if (urls.length > 2) reasons.push(`link-flood: ${urls.length} links in one post (max 2)`);
@@ -29,7 +30,7 @@ export function checkPost(body, author, existingPosts) {
   const words = text.toLowerCase().split(/\s+/);
   const counts = {};
   for (const w of words) counts[w] = (counts[w] || 0) + 1;
-  const repeated = Object.entries(counts).find(([, c]) => c >= 5 && words.length > 8);
+  const repeated = Object.entries(counts).find(([, c]) => c >= 5);
   if (repeated) reasons.push(`repeat-flood: "${repeated[0]}" repeated ${repeated[1]} times`);
 
   const lower = text.toLowerCase();
@@ -97,8 +98,10 @@ export function summarizeThread(thread, maxSentences = 3) {
 
 export function dailyDigest(posts) {
   // posts: recent posts (already sorted newest-first). Group by board.
+  // Held posts are excluded here as well as in recentPosts, so a future
+  // caller passing an unfiltered list can never leak a held post.
   const byBoard = {};
-  for (const p of posts.slice(0, 10)) {
+  for (const p of posts.filter((x) => !x.held).slice(0, 10)) {
     (byBoard[p.boardId] ||= []).push(p);
   }
   return byBoard;
