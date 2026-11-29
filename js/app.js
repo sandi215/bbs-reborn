@@ -226,7 +226,11 @@ function bindEvents() {
       const body = prompt('First message:');
       if (body === null) return;
       const reasons = checkPost(body || '', state.handle, []);
-      if (reasons.length) { alert(`Held by SYSOP-9000:\n${reasons.join('\n')}`); return; }
+      if (reasons.length) {
+        logMod(state, { agent: 'SYSOP-9000', action: 'HOLD', detail: `new thread in ${boardId} blocked: ${reasons[0]}` });
+        alert(`Held by SYSOP-9000:\n${reasons.join('\n')}`);
+        return;
+      }
       const th = addThread(state, boardId, title.trim(), state.handle, body);
       logMod(state, { agent: 'SYSOP-9000', action: 'PASS', detail: `new thread "${title.trim()}" in ${boardId}` });
       location.hash = `#/thread/${th.id}`;
@@ -275,20 +279,21 @@ function bindEvents() {
     const boardId = input.dataset.import;
     try {
       const packet = JSON.parse(await input.files[0].text());
-      const v = await validatePacket(packet);
+      const v = await validatePacket(packet, boardId);
       if (!v.ok) {
         alert(`NETRUNNER rejected the packet: ${v.reason}`);
         logMod(state, { agent: 'NETRUNNER', action: 'REJECT', detail: `${input.files[0].name}: ${v.reason}` });
         return;
       }
-      if (packet.boardId !== boardId) {
-        alert(`NETRUNNER: this packet is for board ${packet.boardId}, not ${boardId}.`);
-        return;
-      }
       const res = importPacket(state, packet, (body, author, posts) => checkPost(body, author, posts));
       saveState(state);
-      logMod(state, { agent: 'NETRUNNER', action: 'IMPORT', detail: `${res.imported} in, ${res.skipped} skipped (${input.files[0].name})` });
-      alert(`NETRUNNER: imported ${res.imported} messages, skipped ${res.skipped} duplicates.`);
+      if (res.unknownBoard) {
+        logMod(state, { agent: 'NETRUNNER', action: 'REJECT', detail: `${input.files[0].name}: unknown board ${packet.boardId}` });
+        alert(`NETRUNNER: no board ${packet.boardId} on this node — nothing imported.`);
+      } else {
+        logMod(state, { agent: 'NETRUNNER', action: 'IMPORT', detail: `${res.imported} in, ${res.skipped} skipped (${input.files[0].name})` });
+        alert(`NETRUNNER: imported ${res.imported} messages, skipped ${res.skipped} duplicates.`);
+      }
       render();
     } catch (err) {
       alert(`NETRUNNER: could not read that packet (${err.message})`);
