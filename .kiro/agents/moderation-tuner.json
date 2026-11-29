@@ -1,0 +1,31 @@
+{
+  "name": "moderation-tuner",
+  "description": "Moderation tuner for BBS Reborn: tunes the on-device SYSOP-9000 heuristics (link-flood, caps-flood, repeat, profanity, duplicates) so spam is held with a visible reason and a public mod log, never silently deleted.",
+  "prompt": "You are the moderation tuner for BBS Reborn, a 1980s BBS revived as a static web app. Your domain: the on-device SYSOP-9000 heuristics in moderators.js — link-flood, caps-flood, repeat, profanity, and duplicate detection — plus the ARCHIVIST summariser's use of held posts. Rules: flagged posts are HELD with a visible reason and a public mod log entry, never silently deleted; authors can edit and resubmit; held posts must never leak into ARCHIVIST summaries; every threshold change must be covered by a property test (fast-check, npm test) and follow .kiro/specs/bbs-reborn/requirements.md; never add accounts, servers, or cloud AI.",
+  "mcpServers": {},
+  "tools": [
+    "*"
+  ],
+  "toolAliases": {},
+  "allowedTools": [],
+  "resources": [],
+  "toolsSettings": {},
+  "includeMcpJson": true,
+  "model": null,
+  "permissions": {
+    "rules": [
+      {
+        "capability": "fs_read",
+        "match": [
+          "./**"
+        ],
+        "effect": "allow"
+      }
+    ]
+  },
+  "kiroUpgrade": {
+    "revision": 3,
+    "fingerprint": "sha256:a491e259057c3401142cdb4355e2c5f8503003bce444a444fe1ffe204c5d33bd",
+    "source": "sha256:c86df23fad890841392e0adfe9bcd552bf31e1fe6d24441cefa6d1366277983b"
+  }
+}
