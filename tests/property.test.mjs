@@ -3,8 +3,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fc from 'fast-check';
-import { exportPacket, validatePacket, importPacket } from '../js/echomail.js';
-import { checkPost, summarizeThread } from '../js/moderators.js';
+import { exportPacket, validatePacket, importPacket, sha256Hex, canonicalMessages } from '../js/echomail.js';
+import { checkPost, summarizeThread, dailyDigest } from '../js/moderators.js';
 import { freshState } from '../js/store.js';
 
 // --- arbitraries -----------------------------------------------------------
@@ -149,4 +149,96 @@ test('ARCHIVIST: summary returns at most 3 sentences, all from the thread, in or
       assert.deepEqual(idx, [...idx].sort((a, b) => a - b));
     },
   ));
+});
+
+// --- Kiro review fixes (29 Nov 2026, kiro-cli chat pass) -------------------
+
+test('SYSOP-9000: repeat-word rule fires on short posts too', () => {
+  assert.ok(checkPost('spam spam spam spam spam', 'USER1', []).some((r) => r.startsWith('repeat-flood')));
+  assert.deepEqual(checkPost('hello world this is fine', 'USER1', []), []);
+});
+
+test('SYSOP-9000: overlong posts hold with too-long', () => {
+  const words = [];
+  for (let i = 0; words.join(' ').length < 4001; i++) words.push(`word${i}`);
+  const text4000 = words.join(' ').slice(0, 4000);
+  const text4001 = words.join(' ').slice(0, 4001);
+  assert.equal(text4000.length, 4000);
+  assert.ok(!checkPost(text4000, 'USER1', []).some((r) => r.startsWith('too-long')), '4000 chars must not hold');
+  assert.ok(checkPost(text4001, 'USER1', []).some((r) => r.startsWith('too-long')));
+});
+
+test('ARCHIVIST: dailyDigest excludes held posts even from unfiltered lists', () => {
+  const posts = [
+    { boardId: 'GENERAL', body: 'clean post here', held: false },
+    { boardId: 'GENERAL', body: 'held spam post', held: true },
+  ];
+  const out = dailyDigest(posts);
+  assert.equal(out.GENERAL.length, 1);
+  assert.equal(out.GENERAL[0].body, 'clean post here');
+});
+
+test('NETRUNNER: NaN createdAt fails validation', async () => {
+  const state = stateWithMessages([
+    { threadId: 'th-1', threadTitle: 'T', author: 'A', body: 'hi there.', createdAt: 1_700_000_000_000 },
+  ]);
+  const packet = await exportPacket(state, 'GENERAL', 'TESTER');
+  packet.messages[0].createdAt = NaN;
+  packet.checksum = await sha256Hex(canonicalMessages(packet.messages));
+  const v = await validatePacket(packet);
+  assert.equal(v.ok, false);
+  assert.equal(v.reason, 'bad-message-shape');
+});
+
+test('NETRUNNER: board mismatch is rejected when an expected board is given', async () => {
+  const state = stateWithMessages([
+    { threadId: 'th-1', threadTitle: 'T', author: 'A', body: 'hi there.', createdAt: 1_700_000_000_000 },
+  ]);
+  const packet = await exportPacket(state, 'GENERAL', 'TESTER');
+  const v = await validatePacket(packet, 'RETRO');
+  assert.equal(v.ok, false);
+  assert.equal(v.reason, 'board-mismatch');
+  assert.equal((await validatePacket(packet, 'GENERAL')).ok, true);
+});
+
+test('NETRUNNER: import to an unknown board reports unknownBoard', () => {
+  const state = freshState();
+  const packet = {
+    magic: 'BBS-REBORN-PACKET', version: 1, boardId: 'NOPE',
+    messages: [{ threadId: 'th-1', threadTitle: 'T', author: 'A', body: 'hi.', createdAt: 1_700_000_000_000 }],
+    checksum: 'x',
+  };
+  const res = importPacket(state, packet, () => []);
+  assert.equal(res.unknownBoard, true);
+  assert.equal(res.imported, 0);
+  assert.equal(res.skipped, 1);
+});
+
+test('NETRUNNER: same-author same-body re-post on import is skipped, not held', () => {
+  const state = stateWithMessages([
+    { threadId: 'th-1', threadTitle: 'T', author: 'A', body: 'Hello board.', createdAt: 1_700_000_000_000 },
+  ]);
+  const packet = {
+    magic: 'BBS-REBORN-PACKET', version: 1, boardId: 'GENERAL',
+    messages: [{ threadId: 'th-1', threadTitle: 'T', author: 'A', body: 'Hello board.', createdAt: 1_700_000_001_000 }],
+    checksum: 'x',
+  };
+  const res = importPacket(state, packet, (b, a, ps) => checkPost(b, a, ps));
+  assert.equal(res.imported, 0);
+  assert.equal(res.skipped, 1);
+  const th = state.boards.GENERAL.threads.find((x) => x.id === 'th-1');
+  assert.ok(!th.posts.some((p) => p.held), 'no held post should be created');
+});
+
+test('NETRUNNER: rapid import gives every post a unique id', () => {
+  const state = freshState();
+  const messages = Array.from({ length: 50 }, (_, i) => ({
+    threadId: 'th-1', threadTitle: 'T', author: `U${i}`,
+    body: `Message number ${i} here.`, createdAt: 1_700_000_000_000 + i,
+  }));
+  const packet = { magic: 'BBS-REBORN-PACKET', version: 1, boardId: 'GENERAL', messages, checksum: 'x' };
+  const res = importPacket(state, packet, () => []);
+  assert.equal(res.imported, 50);
+  const ids = state.boards.GENERAL.threads.find((x) => x.id === 'th-1').posts.map((p) => p.id);
+  assert.equal(new Set(ids).size, ids.length);
 });
