@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>REBORN BBS — a 1980s bulletin board, revived</title>
+<meta name="description" content="BBS Reborn: a 1980s Bulletin Board System revived as a modern AI-moderated community board. No accounts, no server, no tracking. Your board lives on your machine.">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body data-theme="amber">
+<div class="crt" aria-hidden="true"></div>
+
+<header class="topbar">
+  <div class="brand">☠ REBORN BBS <span class="dim">— node 001 · 2400 baud · est. 1989, revived 2026</span></div>
+  <div class="controls">
+    <button id="handle" title="Click to set your handle">GUEST</button>
+    <select id="theme" title="Phosphor theme">
+      <option value="amber">AMBER</option>
+      <option value="green">GREEN</option>
+      <option value="white">WHITE</option>
+    </select>
+    <label class="sound-toggle"><input type="checkbox" id="sound" checked> SOUND</label>
+    <a href="#/help" class="help-link">?</a>
+  </div>
+</header>
+
+<main id="app">
+  <section id="boot">
+    <div class="lines"></div>
+    <pre class="banner hidden">
+ ____  ____  ____   ___  ____  _   _
+|  _ \| __ )|  _ \ / _ \|  _ \| \ | |
+| |_) |  _ \| |_) | | | | |_) |  \| |
+|  _ <| |_) |  _ <| |_| |  _ <| |\  |
+|_| \_\____/|_| \_\\___/|_| \_\_| \_|
+   B U L L E T I N   B O A R D   S Y S T E M
+   — back from the dead, 1989 → 2026 —
+    </pre>
+    <p class="dim">press any key to skip</p>
+  </section>
+  <section id="view"></section>
+</main>
+
+<footer>
+  <span>REBORN BBS · your board lives on your machine · no accounts · no tracking · moderators run on-device</span>
+  <span class="dim">Built with Kiro for Kiroween 2026 — category: Resurrection</span>
+</footer>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
