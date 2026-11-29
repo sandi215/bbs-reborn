@@ -36,6 +36,8 @@ Each rule returns a reason string or null; any hit holds the post:
 - `repeat-flood`: same character 8+ times in a row, or same word 5+ times.
 - `profanity`: small curated word list (documented in code).
 - `duplicate`: identical body to an existing post by the same author.
+- `too-long`: post body over 4000 characters.
+- `empty-post`: empty body (returned before the other rules run).
 Held posts stay visible to their author with the reason and an edit button;
 the mod log records every hold/release.
 
@@ -54,7 +56,12 @@ Digest: newest 10 posts in the last 24h, grouped by board.
 Checksum uses SHA-256 via `crypto.subtle` in the browser; the Node test
 implementation uses `node:crypto`. Import verifies magic, version, schema,
 and checksum before merging; duplicates (same threadId + body + createdAt)
-are skipped.
+are skipped, as are same-author same-body re-posts (pure `duplicate` hits);
+a packet for a board that does not exist on this node is rejected with an
+`unknownBoard` result, and a packet whose boardId differs from the import
+target is rejected as `board-mismatch`. Held posts are excluded from
+exports by design — the hold itself was already logged when the post was
+held, so the export is not a new moderation decision.
 
 ## Boot sequence (modem.js)
 Text lines with delays (`ATDT 555-0134`, `DIALING…`, `CONNECT 2400`,
