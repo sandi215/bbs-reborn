@@ -1,0 +1,19 @@
+{
+  "name": "bbs-reborn",
+  "version": "1.0.0",
+  "description": "BBS Reborn \u2014 a 1980s Bulletin Board System revived as a modern AI-moderated community board. Kiroween 2026, category: Resurrection.",
+  "main": "index.js",
+  "directories": {
+    "test": "tests"
+  },
+  "scripts": {
+    "test": "node --test tests/property.test.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "devDependencies": {
+    "fast-check": "^4.11.0"
+  },
+  "type": "module"
+}
