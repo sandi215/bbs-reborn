@@ -38,16 +38,17 @@ export async function exportPacket(state, boardId, exportedBy) {
   };
 }
 
-export async function validatePacket(packet) {
+export async function validatePacket(packet, expectedBoardId) {
   if (!packet || typeof packet !== 'object') return { ok: false, reason: 'not-an-object' };
   if (packet.magic !== PACKET_MAGIC) return { ok: false, reason: 'bad-magic' };
   if (packet.version !== PACKET_VERSION) return { ok: false, reason: 'unsupported-version' };
   if (typeof packet.boardId !== 'string' || !packet.boardId) return { ok: false, reason: 'bad-board' };
+  if (expectedBoardId && packet.boardId !== expectedBoardId) return { ok: false, reason: 'board-mismatch' };
   if (!Array.isArray(packet.messages)) return { ok: false, reason: 'bad-messages' };
   for (const m of packet.messages) {
     if (typeof m.threadId !== 'string' || typeof m.threadTitle !== 'string' ||
         typeof m.author !== 'string' || typeof m.body !== 'string' ||
-        typeof m.createdAt !== 'number') {
+        typeof m.createdAt !== 'number' || !Number.isFinite(m.createdAt) || m.createdAt < 0) {
       return { ok: false, reason: 'bad-message-shape' };
     }
   }
@@ -56,14 +57,21 @@ export async function validatePacket(packet) {
   return { ok: true };
 }
 
-// Merge a validated packet into state. Returns { imported, skipped, threads }.
+// Merge a validated packet into state.
+// Returns { imported, skipped, threads, unknownBoard }.
+// A message whose ONLY moderation hit is `duplicate` is counted as skipped
+// (R4.2: duplicates are skipped on import), not held — the identical post
+// already exists locally, so there is nothing new to hold.
+let importSeq = 0;
 export function importPacket(state, packet, validateModeration) {
   let imported = 0;
   let skipped = 0;
   const touchedThreads = new Set();
+  const board = state.boards[packet.boardId];
+  if (!board) {
+    return { imported: 0, skipped: packet.messages.length, threads: 0, unknownBoard: true };
+  }
   for (const m of packet.messages) {
-    const board = state.boards[packet.boardId];
-    if (!board) { skipped += 1; continue; }
     let th = board.threads.find((x) => x.id === m.threadId);
     if (!th) {
       th = {
@@ -78,8 +86,12 @@ export function importPacket(state, packet, validateModeration) {
     if (exists) { skipped += 1; continue; }
     const reasons = validateModeration
       ? validateModeration(m.body, m.author, th.posts) : [];
+    if (reasons.length === 1 && reasons[0].startsWith('duplicate')) {
+      skipped += 1;
+      continue;
+    }
     const post = {
-      id: `p-import-${Date.now().toString(36)}-${imported}-${Math.random().toString(36).slice(2, 6)}`,
+      id: `p-import-${Date.now().toString(36)}-${(importSeq++).toString(36)}-${Math.random().toString(36).slice(2, 10)}`,
       author: m.author, body: m.body, createdAt: m.createdAt, archive: false,
     };
     if (reasons.length) {
@@ -90,5 +102,5 @@ export function importPacket(state, packet, validateModeration) {
     touchedThreads.add(th.id);
     imported += 1;
   }
-  return { imported, skipped, threads: touchedThreads.size };
+  return { imported, skipped, threads: touchedThreads.size, unknownBoard: false };
 }
